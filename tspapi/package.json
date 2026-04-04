@@ -1,0 +1,27 @@
+{
+  "name": "tspapi-client",
+  "version": "1.0.0",
+  "description": "Client library for TSP API",
+  "main": "frontend/dist/index.js",
+  "module": "frontend/dist/index.js",
+  "types": "frontend/dist/index.d.ts",
+  "scripts": {
+    "build": "node scripts/build.js",
+    "start:backend": "node backend/server.js"
+  },
+  "dependencies": {
+    "@walletconnect/ethereum-provider": "^2.10.0",
+    "@worldcoin/idkit-core": "^4.1.0",
+    "better-sqlite3": "^12.8.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.3.0",
+    "ethers": "^6.16.0",
+    "express": "^4.21.2",
+    "qrcode": "^1.5.3"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "esbuild": "^0.19.0",
+    "typescript": "^5.0.0"
+  }
+}
