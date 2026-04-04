@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="HumanGate logo">
+  <defs>
+    <linearGradient id="hg-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#2563eb"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="url(#hg-bg)"/>
+  <path d="M32 26h16v28h32V26h16v76H80V70H48v32H32V26Z" fill="#fff"/>
+  <circle cx="98" cy="30" r="12" fill="#22c55e"/>
+</svg>

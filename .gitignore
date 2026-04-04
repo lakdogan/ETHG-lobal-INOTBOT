@@ -1,0 +1,14 @@
+.next
+node_modules
+.env
+.env.local
+dist
+tsconfig.tsbuildinfo
+next*.md
+Next*.md
+errors.txt
+*.err.log
+*.out.log
+chrome-sim-dom.html
+chrome-sim.err.log
+tspapi/backend/database.sqlite
