@@ -1,0 +1,192 @@
+import type { InotrobotBootstrapData } from "@/types/inotrobot/bootstrap";
+
+import { fetchInotrobotBootstrapFromApi } from "./dashboard-api-service";
+
+const fallbackBootstrapData: InotrobotBootstrapData = {
+  activeCheckout: {
+    amountLabel: "249.00 USDC",
+    chainLabel: "Base mainnet / /annual-plan",
+    claimState: "idle",
+    customerLabel: "Enterprise annual plan",
+    id: "chk_live_inotrobot_001",
+    limitPerWallet: 2,
+    optionType: "sale",
+    paymentState: "idle",
+    productId: "product_enterprise_console",
+    productName: "Enterprise annual plan",
+    productUrl: "https://enterprise.bot.cash/annual-plan",
+    productUrlPath: "/annual-plan",
+    remainingLimit: 2,
+    saleType: "limited",
+    status: "awaiting_wallet",
+    stockRemaining: 48,
+    storeId: "store_enterprise_console",
+    tokenPrice: "249.00",
+    tokenSymbol: "USDC",
+    verificationState: "pending",
+    walletAddress: null,
+    walletState: "idle",
+  },
+  merchant: {
+    email: "ops@bot.cash",
+    id: "merch_inotrobot_owner",
+    name: "Maya Chen",
+    organizationName: "BOT Systems",
+    role: "owner",
+  },
+  metrics: [
+    {
+      accent: "sky",
+      helper: "Wallet-connected cashier instances",
+      label: "Active cashier nodes",
+      value: "3",
+    },
+    {
+      accent: "emerald",
+      helper: "Fraud-filtered sessions in the last 24h",
+      label: "Verified checkouts",
+      value: "0",
+    },
+    {
+      accent: "violet",
+      helper: "Average World ID decision time",
+      label: "Proof latency",
+      value: "1.9s",
+    },
+    {
+      accent: "amber",
+      helper: "Sandbox and pilot merchant environments",
+      label: "Merchant workspaces",
+      value: "1",
+    },
+  ],
+  navItems: [
+    {
+      current: true,
+      description: "Infrastructure summary and merchant health",
+      label: "Control center",
+      viewId: "merchant",
+    },
+    {
+      description: "Create merchant stores and cashier profiles",
+      label: "Merchant dashboard",
+      viewId: "manage-stores",
+    },
+    {
+      description: "World ID gate plus wallet-based checkout",
+      label: "Checkout flow",
+      viewId: "checkout-flow",
+    },
+  ],
+  stores: [
+    {
+      apiKey: "tsp_live_enterpri_demo_4f8b9a1c",
+      acceptedAssets: ["USDC", "ETH"],
+      activeProductId: "product_enterprise_console",
+      apiKeyPreview: "pk_live_enterpri_x7h2",
+      cashierLabel: "Enterprise cashier",
+      id: "store_enterprise_console",
+      monthlyVolumeUsd: "$184k",
+      name: "Enterprise cashier",
+      networkLabel: "Base mainnet",
+      products: [
+        {
+          id: "product_enterprise_console",
+          isActive: true,
+          limitPerWallet: 2,
+          name: "Enterprise annual plan",
+          optionType: "sale",
+          productUrl: "https://enterprise.bot.cash/annual-plan",
+          productUrlPath: "/annual-plan",
+          remainingLimit: 2,
+          saleType: "limited",
+          stockRemaining: 48,
+          tokenPrice: "249.00",
+          tokenSymbol: "USDC",
+        },
+      ],
+      saleMode: "sale",
+      shopUrl: "https://enterprise.bot.cash",
+      slug: "enterprise-cashier",
+      status: "live",
+      walletAddress: "0x1F066fA0117b3a6D91A0AA72E3cD5Fa9d72A2F7b",
+      worldIdProtection: true,
+    },
+    {
+      apiKey: "tsp_live_apimeter_demo_42af51f2",
+      acceptedAssets: ["USDC"],
+      activeProductId: "product_api_metering",
+      apiKeyPreview: "pk_live_apimeter_x7h2",
+      cashierLabel: "API metering cashier",
+      id: "store_api_metering",
+      monthlyVolumeUsd: "$72k",
+      name: "API metering",
+      networkLabel: "Optimism sandbox",
+      products: [
+        {
+          id: "product_api_metering",
+          isActive: true,
+          limitPerWallet: null,
+          name: "Metered API seat",
+          optionType: "sale",
+          productUrl: "https://api-metering.bot.cash/metered-api",
+          productUrlPath: "/metered-api",
+          remainingLimit: null,
+          saleType: "permanent",
+          stockRemaining: null,
+          tokenPrice: "49.00",
+          tokenSymbol: "USDC",
+        },
+      ],
+      saleMode: "sale",
+      shopUrl: "https://api-metering.bot.cash",
+      slug: "api-metering",
+      status: "review",
+      walletAddress: "0x5f4d2B3B7364794e2B2B4CE91eE28EfA7d4b645C",
+      worldIdProtection: true,
+    },
+    {
+      apiKey: "tsp_live_partner_demo_194ed1a0",
+      acceptedAssets: ["USDC", "DAI"],
+      activeProductId: "product_partner_credits",
+      apiKeyPreview: "pk_live_partnerc_x7h2",
+      cashierLabel: "Partner credits cashier",
+      id: "store_partner_credits",
+      monthlyVolumeUsd: "$39k",
+      name: "Partner credits",
+      networkLabel: "Polygon pilot",
+      products: [
+        {
+          id: "product_partner_credits",
+          isActive: true,
+          limitPerWallet: 1,
+          name: "Partner credit giveaway",
+          optionType: "giveaway",
+          productUrl: "https://partner-credits.bot.cash/partner-credit-drop",
+          productUrlPath: "/partner-credit-drop",
+          remainingLimit: 1,
+          saleType: null,
+          stockRemaining: 150,
+          tokenPrice: null,
+          tokenSymbol: null,
+        },
+      ],
+      saleMode: "giveaway",
+      shopUrl: "https://partner-credits.bot.cash",
+      slug: "partner-credits",
+      status: "draft",
+      walletAddress: "0xB66A59A829f8e6d6E7A032BC4A6d2B1A77CC71F4",
+      worldIdProtection: true,
+    },
+  ],
+};
+
+export async function getInotrobotBootstrapData(): Promise<InotrobotBootstrapData> {
+  const result = await fetchInotrobotBootstrapFromApi();
+
+  if (result.success) {
+    return result.data;
+  }
+
+  return fallbackBootstrapData;
+}
