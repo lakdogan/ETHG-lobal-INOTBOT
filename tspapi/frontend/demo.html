@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TSPAPI Demo</title>
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+
+      body {
+        margin: 0;
+        font-family: Arial, sans-serif;
+        background: #0b1020;
+        color: #f4f7fb;
+      }
+
+      main {
+        max-width: 880px;
+        margin: 0 auto;
+        padding: 2rem 1rem 3rem;
+      }
+
+      h1 {
+        margin-bottom: 0.4rem;
+      }
+
+      p {
+        color: #b9c5da;
+        line-height: 1.5;
+      }
+
+      .card {
+        background: #141b31;
+        border: 1px solid #26314f;
+        border-radius: 18px;
+        padding: 1rem;
+        margin-top: 1rem;
+      }
+
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        margin-top: 1rem;
+      }
+
+      button,
+      a.button-link {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 44px;
+        padding: 0.75rem 1rem;
+        border-radius: 999px;
+        border: 1px solid #3659d9;
+        background: #2f63f2;
+        color: white;
+        text-decoration: none;
+        cursor: pointer;
+      }
+
+      button.secondary,
+      a.button-link.secondary {
+        background: transparent;
+        border-color: #3b4a70;
+      }
+
+      pre,
+      textarea {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 1rem;
+        border-radius: 14px;
+        border: 1px solid #2e3a5c;
+        background: #0e1528;
+        color: #dbe5ff;
+        margin-top: 0.75rem;
+        overflow: auto;
+      }
+
+      textarea {
+        min-height: 96px;
+        resize: vertical;
+      }
+
+      .meta {
+        color: #93a6cf;
+        font-size: 0.95rem;
+      }
+
+      .modal {
+        position: fixed;
+        inset: 0;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 1rem;
+        background: rgba(5, 10, 22, 0.72);
+        backdrop-filter: blur(8px);
+        z-index: 1000;
+      }
+
+      .modal[data-open="true"] {
+        display: flex;
+      }
+
+      .modal-card {
+        width: min(100%, 760px);
+        max-height: 92vh;
+        overflow: auto;
+        border-radius: 22px;
+        border: 1px solid #2c3c63;
+        background: #121a2f;
+        box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45);
+        padding: 1.1rem;
+      }
+
+      .modal-header {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 1rem;
+      }
+
+      .modal-grid {
+        display: grid;
+        grid-template-columns: 260px minmax(0, 1fr);
+        gap: 1rem;
+        margin-top: 1rem;
+      }
+
+      .qr-box {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+        align-items: center;
+        justify-content: center;
+        border-radius: 18px;
+        border: 1px solid #2e3a5c;
+        background: #0e1528;
+        padding: 1rem;
+      }
+
+      .qr-box canvas {
+        width: 100%;
+        max-width: 220px;
+        height: auto;
+        border-radius: 12px;
+        background: white;
+      }
+
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        border-radius: 999px;
+        border: 1px solid #3a4f7f;
+        padding: 0.35rem 0.65rem;
+        font-size: 0.88rem;
+        color: #d3def8;
+      }
+
+      .mono {
+        font-family: Consolas, "Courier New", monospace;
+        word-break: break-all;
+      }
+
+      .muted {
+        color: #97abd4;
+      }
+
+      .hidden {
+        display: none;
+      }
+
+      @media (max-width: 760px) {
+        .modal-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>TSPAPI Demo</h1>
+      <p>
+        This page proves the integration with a very small amount of code:
+        one SDK import, one client, and a World ID modal built from the callback data.
+      </p>
+
+      <section class="card">
+        <strong>Minimal integration code</strong>
+        <pre>&lt;script type="module"&gt;
+import { createClient, renderQrCodeToCanvas } from "/dist/index.js";
+
+const config = await fetch("/api/public/demo-config?page=demo").then((response) => response.json());
+const client = createClient({
+  apiKey: config.data.apiKey,
+  callerUrl: window.location.href,
+  storeId: config.data.storeId,
+  onWorldIdRequest: showModal,
+  onWorldIdStatus: updateModal,
+});
+&lt;/script&gt;</pre>
+      </section>
+
+      <section class="card">
+        <strong>Live demo</strong>
+        <div class="actions">
+          <button id="wallet">Connect wallet</button>
+          <button id="verify" class="secondary">Verify human</button>
+          <button id="all">Connect + verify</button>
+          <button id="checkout-action" class="secondary">Load offer</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <strong>Current secure checkout session</strong>
+        <pre id="offer">Loading store offer...</pre>
+      </section>
+
+      <section class="card">
+        <strong>Latest result</strong>
+        <pre id="result">Waiting for interaction...</pre>
+      </section>
+    </main>
+
+    <div class="modal" id="worldid-modal" data-open="false">
+      <div class="modal-card">
+        <div class="modal-header">
+          <div>
+            <div class="pill" id="modal-environment">World ID</div>
+            <h2 style="margin: 0.75rem 0 0.35rem">Verify with World ID</h2>
+            <p class="muted" id="modal-help" style="margin: 0">
+              Waiting for verification request...
+            </p>
+          </div>
+          <button id="modal-close" class="secondary" type="button">Close</button>
+        </div>
+
+        <div class="modal-grid">
+          <div class="qr-box">
+            <canvas id="qr-canvas" width="240" height="240"></canvas>
+            <button id="copy" type="button">Copy connect data</button>
+            <a
+              id="open-worldid"
+              class="button-link secondary"
+              href="https://simulator.worldcoin.org"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Open simulator
+            </a>
+          </div>
+
+          <div>
+            <div class="pill" id="modal-status">Idle</div>
+            <p class="meta" id="meta">No World ID request yet.</p>
+            <textarea
+              id="connect-data"
+              readonly
+              placeholder="World ID connect data will appear here..."
+            ></textarea>
+            <div class="actions">
+              <button id="cancel" class="secondary" type="button">Cancel verification</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script type="module">
+      import { createClient, renderQrCodeToCanvas } from "./dist/index.js";
+
+      const result = document.getElementById("result");
+      const offer = document.getElementById("offer");
+      const modal = document.getElementById("worldid-modal");
+      const connectData = document.getElementById("connect-data");
+      const meta = document.getElementById("meta");
+      const modalHelp = document.getElementById("modal-help");
+      const modalStatus = document.getElementById("modal-status");
+      const modalEnvironment = document.getElementById("modal-environment");
+      const openWorldId = document.getElementById("open-worldid");
+      const qrCanvas = document.getElementById("qr-canvas");
+      const checkoutActionButton = document.getElementById("checkout-action");
+      let latestConnectUrl = "";
+      let latestCheckoutSession = null;
+
+      function render(value) {
+        result.textContent = JSON.stringify(value, null, 2);
+      }
+
+      function renderOffer(value) {
+        offer.textContent = JSON.stringify(value, null, 2);
+      }
+
+      function syncCheckoutAction(session) {
+        latestCheckoutSession = session;
+
+        if (!session) {
+          checkoutActionButton.textContent = "Load offer";
+          return;
+        }
+
+        if (session.optionType === "giveaway") {
+          checkoutActionButton.textContent = "Claim";
+          return;
+        }
+
+        checkoutActionButton.textContent = `Pay ${session.tokenPrice} ${session.tokenSymbol}`;
+      }
+
+      function setModalOpen(isOpen) {
+        modal.dataset.open = isOpen ? "true" : "false";
+      }
+
+      async function showWorldIdModal(detail) {
+        latestConnectUrl = detail.connectUrl || "";
+        connectData.value = latestConnectUrl;
+        meta.textContent = `Request ${detail.requestId} | ${detail.statusUrl}`;
+        modalEnvironment.textContent = `World ID ${detail.environment}`;
+        modalStatus.textContent = "Waiting for verification";
+
+        if (detail.environment === "production") {
+          modalHelp.textContent =
+            "Scan the QR code with the World App or open the handoff directly.";
+          openWorldId.href = detail.openUrl || detail.connectUrl || "#";
+          openWorldId.textContent = "Open handoff";
+        } else {
+          modalHelp.textContent =
+            "Scan this QR code in the simulator flow or open the simulator and paste the connect data.";
+          openWorldId.href = detail.simulatorUrl || "https://simulator.worldcoin.org";
+          openWorldId.textContent = "Open simulator";
+        }
+
+        if (latestConnectUrl) {
+          await renderQrCodeToCanvas(qrCanvas, latestConnectUrl, {
+            dark: "#0b1020",
+            light: "#ffffff",
+            width: 240,
+          });
+        }
+
+        setModalOpen(true);
+        render({ phase: "worldid_request", detail });
+      }
+
+      const configResult = await fetch("/api/public/demo-config?page=demo");
+      const configPayload = await configResult.json();
+
+      if (!configPayload?.success) {
+        throw new Error(configPayload?.error?.message || "Failed to load demo merchant config.");
+      }
+
+      const merchantConfig = configPayload.data;
+
+      const client = createClient({
+        apiKey: merchantConfig.apiKey,
+        callerUrl: window.location.href,
+        storeId: merchantConfig.storeId,
+        onWorldIdRequest(detail) {
+          showWorldIdModal(detail).catch((error) => {
+            render({ error: error.message || String(error) });
+          });
+        },
+        onWorldIdStatus(detail) {
+          modalStatus.textContent = detail.phase;
+          if (detail.phase === "verified") {
+            modalHelp.textContent = "Verification completed successfully.";
+          } else if (detail.phase === "failed") {
+            modalHelp.textContent = detail.message;
+          } else if (detail.phase === "cancelled") {
+            modalHelp.textContent = "Verification cancelled.";
+          }
+
+          render({ phase: "worldid_status", detail });
+        },
+      });
+
+      meta.textContent = `Store ${merchantConfig.storeName} | ${merchantConfig.storeId} | protected by API key + caller URL validation`;
+
+      async function refreshCheckoutSession() {
+        try {
+          const session = await client.getCheckoutSession();
+          renderOffer(session);
+          syncCheckoutAction(session.success ? session.data : null);
+        } catch (error) {
+          renderOffer({ error: error.message || String(error) });
+          syncCheckoutAction(null);
+        }
+      }
+
+      await refreshCheckoutSession();
+
+      document.getElementById("wallet").onclick = async () => {
+        try {
+          const walletResult = await client.connectWallet();
+          render(walletResult);
+          await refreshCheckoutSession();
+        } catch (error) {
+          render({ error: error.message || String(error) });
+        }
+      };
+
+      document.getElementById("verify").onclick = async () => {
+        try {
+          const verifyResult = await client.verifyHuman();
+          render(verifyResult);
+          await refreshCheckoutSession();
+        } catch (error) {
+          render({ error: error.message || String(error) });
+        }
+      };
+
+      document.getElementById("all").onclick = async () => {
+        try {
+          const allResult = await client.connectAndVerify();
+          render(allResult);
+          await refreshCheckoutSession();
+        } catch (error) {
+          render({ error: error.message || String(error) });
+        }
+      };
+
+      checkoutActionButton.onclick = async () => {
+        try {
+          if (!latestCheckoutSession) {
+            await refreshCheckoutSession();
+            return;
+          }
+
+          const actionResult =
+            latestCheckoutSession.optionType === "giveaway"
+              ? await client.claim()
+              : await client.pay({
+                  amount: latestCheckoutSession.tokenPrice || merchantConfig.tokenPrice || "0.01",
+                });
+
+          render(actionResult);
+          await refreshCheckoutSession();
+        } catch (error) {
+          render({ error: error.message || String(error) });
+        }
+      };
+
+      document.getElementById("copy").onclick = async () => {
+        if (!latestConnectUrl) {
+          render({ message: "No connect data available yet." });
+          return;
+        }
+
+        try {
+          await navigator.clipboard.writeText(latestConnectUrl);
+          render({ message: "Copied World ID connect data." });
+        } catch (error) {
+          render({ error: error.message || String(error) });
+        }
+      };
+
+      document.getElementById("cancel").onclick = () => {
+        client.cancelVerification();
+        render({ message: "Verification cancellation requested." });
+      };
+
+      document.getElementById("modal-close").onclick = () => {
+        setModalOpen(false);
+      };
+
+      modal.addEventListener("click", (event) => {
+        if (event.target === modal) {
+          setModalOpen(false);
+        }
+      });
+
+      window.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") {
+          setModalOpen(false);
+        }
+      });
+
+      window.addEventListener("error", (event) => {
+        render({ error: event.message || "Unknown browser error." });
+      });
+    </script>
+  </body>
+</html>

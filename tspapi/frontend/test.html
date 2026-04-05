@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TSP API Test</title>
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        margin: 2rem;
+      }
+
+      button {
+        margin-right: 0.75rem;
+        margin-bottom: 0.75rem;
+        padding: 0.75rem 1rem;
+      }
+
+      #output {
+        white-space: pre-wrap;
+        background: #f5f5f5;
+        border: 1px solid #ddd;
+        padding: 1rem;
+        min-height: 220px;
+        margin-top: 1rem;
+      }
+
+      #worldid-panel {
+        margin-top: 1rem;
+        padding: 1rem;
+        border: 1px solid #ddd;
+        background: #fafafa;
+      }
+
+      #worldid-connect-url {
+        width: 100%;
+        min-height: 96px;
+        margin-top: 0.75rem;
+        font-family: monospace;
+      }
+
+      #worldid-meta,
+      #worldid-status {
+        margin-top: 0.75rem;
+        font-size: 0.95rem;
+      }
+
+      .hidden {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>TSP API Test</h1>
+    <button id="connect">Connect Wallet + World ID</button>
+    <button id="pay">Pay</button>
+    <button id="sanitize">Sanitize WalletConnect Session</button>
+    <button id="cancel-worldid" type="button" disabled>Cancel verification</button>
+    <div id="worldid-panel" class="hidden">
+      <strong>World ID handoff</strong>
+      <p id="worldid-help"></p>
+      <div id="worldid-meta"></div>
+      <div id="worldid-status"></div>
+      <div>
+        <a id="worldid-open-link" href="#" target="_blank" rel="noopener noreferrer">Open handoff</a>
+        <button id="worldid-copy" type="button">Copy QR/connect data</button>
+      </div>
+      <textarea id="worldid-connect-url" readonly></textarea>
+    </div>
+    <div id="output"></div>
+
+    <script type="module">
+      import { createClient } from "./dist/index.js";
+
+      const output = document.getElementById("output");
+      const worldIdPanel = document.getElementById("worldid-panel");
+      const worldIdHelp = document.getElementById("worldid-help");
+      const worldIdMeta = document.getElementById("worldid-meta");
+      const worldIdStatus = document.getElementById("worldid-status");
+      const worldIdOpenLink = document.getElementById("worldid-open-link");
+      const worldIdCopy = document.getElementById("worldid-copy");
+      const worldIdConnectUrl = document.getElementById("worldid-connect-url");
+      const cancelWorldIdButton = document.getElementById("cancel-worldid");
+      let latestConnectUrl = "";
+      let lastWorldIdPhase = "";
+
+      function log(message) {
+        const timestamp = new Date().toLocaleTimeString();
+        output.textContent += `[${timestamp}] ${message}\n`;
+        output.scrollTop = output.scrollHeight;
+      }
+
+      function resetWorldIdUi() {
+        worldIdPanel.classList.add("hidden");
+        worldIdMeta.textContent = "";
+        worldIdStatus.textContent = "";
+        worldIdConnectUrl.value = "";
+        latestConnectUrl = "";
+        lastWorldIdPhase = "";
+        cancelWorldIdButton.disabled = true;
+      }
+
+      const configResult = await fetch("/api/public/demo-config?page=test");
+      const configPayload = await configResult.json();
+
+      if (!configPayload?.success) {
+        throw new Error(configPayload?.error?.message || "Failed to load secure test config.");
+      }
+
+      const merchantConfig = configPayload.data;
+
+      const client = createClient({
+        apiKey: merchantConfig.apiKey,
+        callerUrl: window.location.href,
+        storeId: merchantConfig.storeId,
+        onWorldIdRequest(event) {
+          const {
+            connectUrl,
+            environment,
+            openUrl,
+            requestId,
+            simulatorUrl,
+            statusUrl,
+          } = event;
+
+          log(`World ID request prepared for ${environment}.`);
+
+          if (connectUrl) {
+            log(`QR/connect data: ${connectUrl}`);
+          }
+
+          latestConnectUrl = connectUrl || "";
+          worldIdConnectUrl.value = latestConnectUrl;
+          worldIdPanel.classList.remove("hidden");
+          worldIdMeta.textContent =
+            `Request ID: ${requestId} | Backend status: ${statusUrl}`;
+          worldIdStatus.textContent = "Status: waiting for connection";
+          cancelWorldIdButton.disabled = false;
+
+          if (environment === "staging") {
+            worldIdHelp.textContent =
+              "Open the simulator in another tab, then paste the QR/connect data below into simulator.worldcoin.org and complete the verification there.";
+            worldIdOpenLink.href = simulatorUrl || "https://simulator.worldcoin.org";
+            worldIdOpenLink.textContent = "Open simulator";
+            log(
+              "For staging, the QR/connect data was copied to your clipboard. Paste it into simulator.worldcoin.org if needed.",
+            );
+            return;
+          }
+
+          if (openUrl) {
+            log(`Opened handoff URL: ${openUrl}`);
+          }
+
+          worldIdHelp.textContent =
+            "Open the World ID handoff link below or scan the QR/connect data in a compatible World ID client.";
+          worldIdOpenLink.href = openUrl || connectUrl || "#";
+          worldIdOpenLink.textContent = "Open handoff";
+        },
+        onWorldIdStatus(event) {
+          const { phase, message, backendConnected, backendNullifierHash, requestId } = event;
+
+          worldIdPanel.classList.remove("hidden");
+          worldIdStatus.textContent =
+            `Status: ${phase}${backendConnected ? " | backend connected" : ""}${
+              backendNullifierHash ? ` | nullifier: ${backendNullifierHash}` : ""
+            }`;
+
+          if (lastWorldIdPhase !== phase) {
+            log(`[World ID ${requestId}] ${message}`);
+            lastWorldIdPhase = phase;
+          }
+
+          if (phase === "verified" || phase === "failed" || phase === "timeout" || phase === "cancelled") {
+            cancelWorldIdButton.disabled = true;
+          }
+        },
+      });
+
+      worldIdCopy.addEventListener("click", async () => {
+        if (!latestConnectUrl) {
+          log("No World ID connect data available yet.");
+          return;
+        }
+
+        try {
+          await navigator.clipboard.writeText(latestConnectUrl);
+          log("Copied World ID QR/connect data to clipboard.");
+        } catch (error) {
+          log(`Copy failed: ${error.message}`);
+        }
+      });
+
+      cancelWorldIdButton.addEventListener("click", () => {
+        client.cancelVerification();
+        cancelWorldIdButton.disabled = true;
+        log("World ID verification cancellation requested.");
+      });
+
+      document.getElementById("connect").addEventListener("click", async () => {
+        output.textContent = "";
+        resetWorldIdUi();
+        log("Starting wallet connection...");
+        cancelWorldIdButton.disabled = false;
+
+        try {
+          const result = await client.connectAndVerify({
+            worldId: {
+              pollIntervalMs: 3_000,
+              timeoutMs: 300_000,
+            },
+          });
+
+          if (!result.success) {
+            log(`Connection failed: ${result.error.message}`);
+            return;
+          }
+
+          window.connectedAddress = result.data.address;
+          log(`Wallet connected: ${result.data.address}`);
+
+          if (result.data.nullifierHash) {
+            log(`World ID verified: ${result.data.nullifierHash}`);
+          } else {
+            log("Wallet connected without World ID verification.");
+          }
+        } catch (error) {
+          log(`Unexpected error: ${error.message}`);
+        } finally {
+          cancelWorldIdButton.disabled = true;
+        }
+      });
+
+      document.getElementById("pay").addEventListener("click", async () => {
+        if (!window.connectedAddress) {
+          output.textContent = "";
+          log("Connect a wallet first.");
+          return;
+        }
+
+        output.textContent = "";
+        log("Processing payment...");
+
+        try {
+          const result = await client.pay({
+            amount: "0.01",
+          });
+
+          if (!result.success) {
+            log(`Payment failed: ${result.error.message}`);
+            return;
+          }
+
+          log(`Payment successful.`);
+          log(`Transaction hash: ${result.data.txHash}`);
+          log(`Amount: ${result.data.amount} ETH`);
+        } catch (error) {
+          log(`Unexpected error: ${error.message}`);
+        }
+      });
+
+      document.getElementById("sanitize").addEventListener("click", async () => {
+        output.textContent = "";
+        log("Checking WalletConnect storage...");
+
+        try {
+          const result = await client.sanitizeWalletSession();
+
+          if (!result.success) {
+            log(`Sanitize failed: ${result.error.message}`);
+            return;
+          }
+
+          log(
+            result.data.cleared
+              ? "Corrupted WalletConnect session was cleared."
+              : "No corrupted WalletConnect session was found.",
+          );
+        } catch (error) {
+          log(`Unexpected error: ${error.message}`);
+        }
+      });
+    </script>
+  </body>
+</html>

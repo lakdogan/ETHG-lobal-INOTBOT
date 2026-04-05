@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BestGrandma</title>
+<style>body{font-family:Arial,sans-serif;max-width:360px;margin:24px auto;padding:16px;text-align:center;background:#fff7f0}img{width:100%;border-radius:16px;margin:10px 0}button{width:100%;padding:14px;border:0;border-radius:999px;background:#ff5a36;color:#fff;font-weight:700;cursor:pointer}#s{white-space:pre-wrap;background:#fff;border:1px solid #ddd;padding:12px;border-radius:12px;margin-top:12px}.m{position:fixed;inset:0;background:#0008;display:none;place-items:center;padding:16px}.m.o{display:grid}.box{background:#fff;padding:16px;border-radius:16px;width:min(100%,320px)}canvas{background:#fff;border-radius:12px}.copy{margin-top:10px;background:#222}.close{margin-top:8px;background:#999}</style>
+<h1>BestGrandma</h1>
+<img src="/merchantgrandma.png" alt="Grandma">
+<h2>Mystery gift</h2>
+<img src="/productl.png" alt="Product">
+<p id="p">Loading price...</p>
+<button id="b">Buy now</button>
+<div id="s">Ready.</div>
+<div id="m" class="m"><div class="box"><h3>Verify with World ID</h3><canvas id="q" width="220" height="220"></canvas><div id="t" style="font-size:12px;margin:8px 0">Waiting for QR...</div><button id="c" class="copy">Copy code</button><button id="x" class="close">Close</button></div></div>
+<script type="module">
+import { createClient, renderQrCodeToCanvas } from "./dist/index.js";
+const out=t=>s.textContent=typeof t==="string"?t:JSON.stringify(t,null,2),s=document.getElementById("s"),p=document.getElementById("p"),b=document.getElementById("b"),m=document.getElementById("m"),q=document.getElementById("q"),t=document.getElementById("t"),c=document.getElementById("c"),x=document.getElementById("x");
+const cfg=await fetch("/api/public/demo-config?page=demo").then(r=>r.json()); if(!cfg.success) throw new Error(cfg.error?.message||"Config failed");
+let connectUrl="";
+let verified=false;
+const client=createClient({apiBaseUrl:`${location.origin}/api`,apiKey:cfg.data.apiKey,callerUrl:location.href,storeId:cfg.data.storeId,worldId:{autoOpen:false,requireFreshProof:true},onWorldIdRequest:async d=>{connectUrl=d.connectUrl||"";t.textContent="Scan the QR code or copy the code manually.";m.className="m o";if(connectUrl) await renderQrCodeToCanvas(q,connectUrl,{width:220,dark:"#111",light:"#fff"});},onWorldIdStatus:d=>{t.textContent=d.message;if(d.phase==="verified"){verified=true;b.textContent="Pay now";m.className="m";out("World ID response accepted. Click Pay now to finish the purchase.");}}});
+const loadSession=async()=>{const r=await client.getCheckoutSession({address:client.getState().address||undefined});if(r.success&&r.data.tokenPrice)p.textContent=`Price: ${r.data.tokenPrice} ${r.data.tokenSymbol}`;return r;};
+let session=await loadSession();
+b.onclick=async()=>{b.disabled=true;if(!verified){out("Connecting wallet and waiting for a fresh World ID response...");if(!client.getState().address){const w=await client.connectWallet();if(!w.success){out(w.error?.message||"Wallet connection failed.");b.disabled=false;return}}const r=await client.verifyHuman();session=await loadSession();if(!r.success){out(r.error?.message||"World ID verification failed.");b.disabled=false;return}verified=true;b.textContent="Pay now";out("World ID response accepted. Click Pay now to finish the purchase.");b.disabled=false;return}const pay=await client.pay({amount:session.success&&session.data.tokenPrice?session.data.tokenPrice:"0.01",recipientAddress:cfg.data.walletAddress});session=await loadSession();out(pay.success?"Purchased successfully.":pay.error?.details?.code==="INSUFFICIENT_FUNDS"?"Wallet verified, but there is not enough ETH to pay.":pay.error?.message||"Payment failed.");b.disabled=false;};
+c.onclick=async()=>{if(connectUrl) await navigator.clipboard.writeText(connectUrl);}; x.onclick=()=>m.className="m";
+</script>
+</html>

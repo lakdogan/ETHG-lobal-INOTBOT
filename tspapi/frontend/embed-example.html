@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TSPAPI Embed Example</title>
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        margin: 2rem;
+        max-width: 720px;
+      }
+
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        margin: 1rem 0;
+      }
+
+      button,
+      a {
+        padding: 0.8rem 1rem;
+      }
+
+      pre,
+      textarea {
+        width: 100%;
+        box-sizing: border-box;
+        margin-top: 1rem;
+        padding: 1rem;
+        background: #f7f7f7;
+        border: 1px solid #ddd;
+      }
+
+      textarea {
+        min-height: 110px;
+      }
+
+      .modal {
+        position: fixed;
+        inset: 0;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        background: rgba(0, 0, 0, 0.45);
+        padding: 1rem;
+      }
+
+      .modal[data-open="true"] {
+        display: flex;
+      }
+
+      .modal-card {
+        width: min(100%, 680px);
+        background: white;
+        border-radius: 18px;
+        padding: 1rem;
+      }
+
+      .modal-grid {
+        display: grid;
+        grid-template-columns: 240px 1fr;
+        gap: 1rem;
+      }
+
+      canvas {
+        width: 220px;
+        height: 220px;
+        background: white;
+        border: 1px solid #ddd;
+      }
+
+      @media (max-width: 700px) {
+        .modal-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <h1>TSPAPI Embed Example</h1>
+    <p>
+      This page shows a compact integration with a World ID popup that displays a QR code and copyable connect data.
+    </p>
+
+    <div class="actions">
+      <button id="wallet-only">Connect wallet only</button>
+      <button id="wallet-worldid">Connect wallet + World ID</button>
+      <button id="pay">Pay 0.01 ETH</button>
+    </div>
+
+    <p><strong>Latest result</strong></p>
+    <pre id="result">Waiting...</pre>
+
+    <div class="modal" id="worldid-modal" data-open="false">
+      <div class="modal-card">
+        <div style="display:flex;justify-content:space-between;gap:1rem;align-items:flex-start">
+          <div>
+            <strong>World ID verification</strong>
+            <p id="worldid-help">Waiting for request...</p>
+          </div>
+          <button id="close-modal" type="button">Close</button>
+        </div>
+
+        <div class="modal-grid">
+          <div>
+            <canvas id="qr-canvas" width="240" height="240"></canvas>
+            <div class="actions">
+              <button id="copy">Copy connect data</button>
+            </div>
+          </div>
+
+          <div>
+            <a id="open-worldid" href="https://simulator.worldcoin.org" target="_blank" rel="noopener noreferrer">Open simulator</a>
+            <textarea id="connect-data" readonly></textarea>
+            <pre id="worldid-status">Waiting...</pre>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script type="module">
+      import { createClient, renderQrCodeToCanvas } from "./dist/index.js";
+
+      const resultEl = document.getElementById("result");
+      const modal = document.getElementById("worldid-modal");
+      const connectDataEl = document.getElementById("connect-data");
+      const qrCanvas = document.getElementById("qr-canvas");
+      const statusEl = document.getElementById("worldid-status");
+      const helpEl = document.getElementById("worldid-help");
+      const openWorldIdEl = document.getElementById("open-worldid");
+      let latestConnectUrl = "";
+
+      function render(value) {
+        resultEl.textContent = JSON.stringify(value, null, 2);
+      }
+
+      function setModalOpen(isOpen) {
+        modal.dataset.open = isOpen ? "true" : "false";
+      }
+
+      const configResult = await fetch("/api/public/demo-config?page=embed-example");
+      const configPayload = await configResult.json();
+
+      if (!configPayload?.success) {
+        throw new Error(configPayload?.error?.message || "Failed to load embed demo config.");
+      }
+
+      const merchantConfig = configPayload.data;
+
+      const client = createClient({
+        apiKey: merchantConfig.apiKey,
+        callerUrl: window.location.href,
+        storeId: merchantConfig.storeId,
+        onWorldIdRequest(detail) {
+          latestConnectUrl = detail.connectUrl || "";
+          connectDataEl.value = latestConnectUrl;
+          helpEl.textContent =
+            detail.environment === "production"
+              ? "Scan the QR code or open the World App handoff."
+              : "Scan the QR code in the simulator flow or open the simulator and paste the connect data.";
+          openWorldIdEl.href =
+            detail.environment === "production"
+              ? detail.openUrl || detail.connectUrl || "#"
+              : detail.simulatorUrl || "https://simulator.worldcoin.org";
+          openWorldIdEl.textContent =
+            detail.environment === "production" ? "Open handoff" : "Open simulator";
+          statusEl.textContent = JSON.stringify(detail, null, 2);
+          setModalOpen(true);
+
+          renderQrCodeToCanvas(qrCanvas, latestConnectUrl, {
+            dark: "#111111",
+            light: "#ffffff",
+            width: 220,
+          }).catch((error) => {
+            render({ error: error.message || String(error) });
+          });
+        },
+        onWorldIdStatus(detail) {
+          statusEl.textContent = JSON.stringify(detail, null, 2);
+          render({
+            phase: "worldid_status",
+            status: detail,
+          });
+        },
+      });
+
+      document.getElementById("wallet-only").addEventListener("click", async () => {
+        try {
+          render(await client.connectWallet());
+        } catch (error) {
+          render({ error: error.message || String(error) });
+        }
+      });
+
+      document.getElementById("wallet-worldid").addEventListener("click", async () => {
+        try {
+          render(await client.connectAndVerify());
+        } catch (error) {
+          render({ error: error.message || String(error) });
+        }
+      });
+
+      document.getElementById("pay").addEventListener("click", async () => {
+        try {
+          render(await client.pay({ amount: "0.01" }));
+        } catch (error) {
+          render({ error: error.message || String(error) });
+        }
+      });
+
+      document.getElementById("copy").addEventListener("click", async () => {
+        if (!latestConnectUrl) {
+          render({ message: "No connect data available yet." });
+          return;
+        }
+
+        try {
+          await navigator.clipboard.writeText(latestConnectUrl);
+          render({ message: "Copied World ID connect data." });
+        } catch (error) {
+          render({ error: error.message || String(error) });
+        }
+      });
+
+      document.getElementById("close-modal").addEventListener("click", () => {
+        setModalOpen(false);
+      });
+
+      modal.addEventListener("click", (event) => {
+        if (event.target === modal) {
+          setModalOpen(false);
+        }
+      });
+    </script>
+  </body>
+</html>
